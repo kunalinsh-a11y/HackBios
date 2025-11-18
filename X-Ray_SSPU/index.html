@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediScan AI - AI-Powered X-Ray Analysis</title>
+    
+    <!-- Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- three.js Library --><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- CSS --><style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            scroll-behavior: smooth;
+            color: #e5e7eb; /* text-gray-200 */
+            background-color: #000; /* Black background */
+            overflow-x: hidden; /* Hide horizontal overflow */
+        }
+        
+        /* 3D Background Canvas */
+        #three-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: 0; /* Behind content */
+            opacity: 0.8; /* Keep opacity for better visibility */
+        }
+
+        /* Custom gradient text */
+        .gradient-text {
+            background: linear-gradient(to right, #34d399, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Custom solid button */
+        .primary-btn {
+            background-color: #10b981; /* emerald-500 */
+            color: #000;
+            font-weight: 700;
+            border-radius: 9999px; /* pill shape */
+            padding: 0.75rem 1.5rem;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .primary-btn:hover {
+            background-color: #34d399; /* emerald-400 */
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+            transform: scale(1.05);
+        }
+        
+        /* Custom outline button for Log In */
+        .outline-btn {
+            background-color: transparent;
+            color: #10b981;
+            font-weight: 600;
+            border: 2px solid #10b981;
+            border-radius: 9999px;
+            padding: 0.6rem 1.5rem;
+            transition: all 0.3s ease;
+        }
+        .outline-btn:hover {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+        }
+        
+        /* Badge for "Built for Medical Professionals" */
+        .badge {
+            display: inline-block;
+            background-color: rgba(16, 185, 129, 0.1);
+            color: #34d399;
+            font-weight: 600;
+            font-size: 0.875rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+        
+        /* Image Grid styles */
+        .image-grid-item {
+            border-radius: 0.75rem; /* 12px */
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            transition: all 0.3s ease;
+            position: relative; /* Needed for z-index on hover */
+            background-color: #0f172a; /* Placeholder BG */
+        }
+        .image-grid-item:hover {
+            transform: scale(1.05);
+            border-color: #10b981;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+        /* ADDED: Hover effect for the image inside the grid item */
+        .image-grid-item img {
+            transition: transform 0.3s ease, filter 0.3s ease;
+        }
+        .image-grid-item:hover img {
+            transform: scale(1.1); /* Zoom the image */
+            filter: brightness(1.1); /* Brighten the image */
+        }
+
+        /* Make all sections relative to sit above the background */
+        nav, section, footer {
+            position: relative;
+            z-index: 2;
+        }
+        
+        /* Set nav background to be semi-transparent black */
+        .nav-bg {
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        
+        /* Set card/section backgrounds */
+        .card-bg {
+            background-color: rgba(15, 23, 42, 0.5); /* slate-900 with 50% opacity */
+        }
+        .section-bg {
+            background-color: rgba(3, 7, 18, 0.6); /* gray-950 with 60% opacity */
+        }
+
+        /* --- NEW STYLES FOR AUTO-SCROLL --- */
+        .scroll-container-wrapper {
+            overflow: hidden;
+            /* Fades the edges for a cleaner look */
+            -webkit-mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
+            mask-image: linear-gradient(to right, transparent, white 20%, white 80%, transparent);
+        }
+        .scroll-container {
+            display: flex;
+            width: fit-content; /* Let it be as wide as its content */
+            animation: scroll 40s linear infinite;
+        }
+        .scroll-container:hover {
+            animation-play-state: paused;
+        }
+        .scroll-item {
+            flex-shrink: 0;
+            width: 320px; /* w-80 */
+        }
+        @keyframes scroll {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                /* We scroll the entire width of the first set of items */
+                transform: translateX(-100%);
+            }
+        }
+        /* --- END OF NEW STYLES --- */
+
+    </style>
+</head>
+<body class="text-gray-200">
+    
+    <!-- 3D Background Canvas --><canvas id="three-bg"></canvas>
+
+    <nav class="nav-bg backdrop-blur-md sticky top-0 z-50 border-b border-gray-800">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-20">
+                <div class="flex-shrink-0 flex items-center">
+                    <span class="text-2xl font-bold gradient-text opacity-90 hover:opacity-100 transition-opacity duration-300">MediScan AI</span> <!-- ADDED hover opacity -->
+                </div>
+                <div class="hidden sm:flex items-center space-x-2">
+                    <a href="#features" class="text-gray-300 bg-gray-100/10 hover:bg-gray-100/20 px-4 py-2 rounded-full text-sm font-medium transition-colors">Features</a>
+                    <a href="#diseases" class="text-gray-300 hover:text-white px-4 py-2 rounded-full text-sm font-medium transition-colors">Diseases</a>
+                    <a href="#faq" class="text-gray-300 hover:text-white px-4 py-2 rounded-full text-sm font-medium transition-colors">FAQs</a>
+                    <a href="http://localhost:3000" class="ml-4 outline-btn text-sm">
+                        Log In
+                    </a>
+                </div>
+                
+                <!-- Mobile Menu Button --><div class="sm:hidden">
+                    <button class="text-gray-300 p-2 rounded-md">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section --><section id="home" class="min-h-screen flex items-center justify-center -mt-20">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <div class="flex flex-col md:flex-row items-center justify-between gap-12 pt-16 md:pt-0">
+                
+                <!-- Left Content --><div class="md-w-1/2 lg:w-5/12 text-center md:text-left z-10">
+                    <span class="badge mb-4">Built for Medical Professionals</span>
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight">
+                        AI-Powered X-Ray Analysis.
+                    </h1>
+                    <p class="mt-6 text-lg text-gray-300 max-w-lg mx-auto md:mx-0">
+                        Our advanced AI scans and detects anomalies in radiographs with superhuman accuracy. Get faster, more reliable insights for better patient outcomes.
+                    </p>
+                    <div class="mt-10 flex justify-center md:justify-start">
+                        <a href="/app" class="primary-btn text-lg">
+                            Get Started
+                            <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right Image Grid --><div class="md:w-1/2 lg:w-6/12 w-full">
+                    
+                    <div class="grid grid-cols-5 grid-rows-2 gap-4 md:h-96 lg:h-[500px]">
+                        
+                        <!-- Big Image 1 --><div class="image-grid-item col-span-3">
+                            <!-- FIXED IMAGE: Using placeholder as src --><img src="X-ray1.jpeg">
+                        </div>
+                        
+                        <!-- Small Image 1 --><div class="image-grid-item col-span-2">
+                             <!-- FIXED IMAGE: Using placeholder as src --><img src="X-ray4.jpeg" alt="Hand X-Ray fracture detection" class="object-cover w-full h-full">
+                        </div>
+
+                        <!-- Small Image 2 --><div class="image-grid-item col-span-2">
+                             <!-- FIXED IMAGE: Using placeholder as src --><img src="X-ray3.jpeg" alt="Lung heatmap overlay" class="object-cover w-full h-full">
+                        </div>
+                        
+                        <!-- Big Image 2 --><div class="image-grid-item col-span-3">
+                             <!-- FIXED IMAGE: Using placeholder as src --><img src="X-ray2.jpeg" alt="Smart X-Ray disease detection" class="object-cover w-full h-full">
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="py-20">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 class="text-4xl font-bold text-center mb-16 text-white">Advanced Detection Capabilities</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                
+                <!-- Feature Card 1 --><div class="card-bg p-8 rounded-lg shadow-xl border border-gray-800 transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1 group"> <!-- ADDED group -->
+                    <div class="w-16 h-16 bg-emerald-600/20 text-emerald-400 rounded-full flex items-center justify-center mb-6 transition-transform duration-300 group-hover:scale-110"> <!-- ADDED hover scale -->
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-3 text-white">Anomaly Detection</h3>
+                    <p class="text-gray-300">
+                        High-precision segmentation and 3D reconstruction from Computed Tomography scans to identify complex fractures and organ abnormalities.
+                    </p>
+                </div>
+
+                <!-- Feature Card 2 --><div class="card-bg p-8 rounded-lg shadow-xl border border-gray-800 transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1 group"> <!-- ADDED group -->
+                    <div class="w-16 h-16 bg-emerald-600/20 text-emerald-400 rounded-full flex items-center justify-center mb-6 transition-transform duration-300 group-hover:scale-110"> <!-- ADDED hover scale -->
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-3 text-white">Workflow Integration</h3>
+                    <p class="text-gray-300">
+                        Deep learning models detect subtle changes in soft tissue, tumors, and neurological patterns from Magnetic Resonance Imaging data.
+                    </p>
+                </div>
+
+                <!-- Feature Card 3 --><div class="card-bg p-8 rounded-lg shadow-xl border border-gray-800 transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1 group"> <!-- ADDED group -->
+                    <div class="w-16 h-16 bg-emerald-600/20 text-emerald-400 rounded-full flex items-center justify-center mb-6 transition-transform duration-300 group-hover:scale-110"> <!-- ADDED hover scale -->
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M5 7h14"></path></svg>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-3 text-white">Rapid Reporting</h3>
+                    <p class="text-gray-300">
+                        AI-assisted anomaly detection in standard X-Rays, highlighting potential fractures, pneumonia, and other conditions for faster review.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- NEW: Detectable Conditions Section --><section id="diseases" class="py-20">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <h2 class="text-4xl font-bold text-center mb-16 text-white">Detectable Conditions</h2>
+            
+            <!-- Wrapper with the fade-out mask --><div class="scroll-container-wrapper">
+                <!-- This container will animate --><div class="scroll-container">
+                    <!-- First set of items -->
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="Pneumonia.jpeg" alt="Pneumonia X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Pneumonia</h3>
+                        <p class="text-gray-300">Our AI identifies lung opacities and consolidations characteristic of pneumonia, aiding in early diagnosis.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="bone factured.jpg" alt="Bone Fracture X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Bone Fractures</h3>
+                        <p class="text-gray-300">Detects hairline, simple, and complex fractures across extremities with high precision.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="lungs.jpg" alt="Lung Nodule X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Lung Nodules</h3>
+                        <p class="text-gray-300">Highlights small pulmonary nodules that may be early indicators of other conditions, flagging them for review.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="aortic calcification.jpg" alt="Calcification X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Aortic Calcification</h3>
+                        <p class="text-gray-300">Identifies and highlights calcified plaques in the aorta, often an incidental finding related to cardiovascular health.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="brain tumor.jpg" alt="Brain Tumor X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Brain Tumor</h3>
+                        <p class="text-gray-300">Our AI detects abnormal growths and irregular tissue patterns in brain scans, identifying potential brain tumors to assist in early and accurate diagnosis.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="kidney stones.jpg" alt="Kidney Stone X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">kidney stone</h3>
+                        <p class="text-gray-300">Our AI analyzes kidney scans to detect the presence, size, and location of kidney stones, enabling early detection and effective treatment planning.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="stroke.jpg" alt="Stroke X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Stroke</h3>
+                        <p class="text-gray-300">Our AI identifies early signs of stroke by detecting abnormalities such as blocked or ruptured blood vessels in brain scans, facilitating rapid diagnosis and timely medical intervention.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="gallstone.png" alt="Gallstones X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Gallstones</h3>
+                        <p class="text-gray-300">Our AI detects gallstones by analyzing ultrasound or CT images for solid deposits in the gallbladder, helping in early diagnosis and preventing complications.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="heart.jpg" alt="Cardiomegaly X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Heart Enlargement</h3>
+                        <p class="text-gray-300">Our AI identifies signs of heart enlargement (cardiomegaly) by analyzing chest X-rays or CT scans, assisting in early detection of underlying cardiac conditions and timely treatment planning.</p>
+                    </div>
+
+                    <!-- Second set of items (for seamless loop) -->
+                 <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="Pneumonia.jpeg" alt="Pneumonia X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Pneumonia</h3>
+                        <p class="text-gray-300">Our AI identifies lung opacities and consolidations characteristic of pneumonia, aiding in early diagnosis.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="bone factured.jpg" alt="Bone Fracture X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Bone Fractures</h3>
+                        <p class="text-gray-300">Detects hairline, simple, and complex fractures across extremities with high precision.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="lungs.jpg" alt="Lung Nodule X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Lung Nodules</h3>
+                        <p class="text-gray-300">Highlights small pulmonary nodules that may be early indicators of other conditions, flagging them for review.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="aortic calcification.jpg" alt="Calcification X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Aortic Calcification</h3>
+                        <p class="text-gray-300">Identifies and highlights calcified plaques in the aorta, often an incidental finding related to cardiovascular health.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="brain tumor.jpg" alt="Brain Tumor X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Brain Tumor</h3>
+                        <p class="text-gray-300">Our AI detects abnormal growths and irregular tissue patterns in brain scans, identifying potential brain tumors to assist in early and accurate diagnosis.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="kidney stones.jpg" alt="Kidney Stone X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">kidney stone</h3>
+                        <p class="text-gray-300">Our AI analyzes kidney scans to detect the presence, size, and location of kidney stones, enabling early detection and effective treatment planning.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="stroke.jpg" alt="Stroke X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Stroke</h3>
+                        <p class="text-gray-300">Our AI identifies early signs of stroke by detecting abnormalities such as blocked or ruptured blood vessels in brain scans, facilitating rapid diagnosis and timely medical intervention.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="gallstone.png" alt="Gallstones X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Gallstones</h3>
+                        <p class="text-gray-300">Our AI detects gallstones by analyzing ultrasound or CT images for solid deposits in the gallbladder, helping in early diagnosis and preventing complications.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="heart.jpg" alt="Cardiomegaly X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Heart Enlargement</h3>
+                        <p class="text-gray-300">Our AI identifies signs of heart enlargement (cardiomegaly) by analyzing chest X-rays or CT scans, assisting in early detection of underlying cardiac conditions and timely treatment planning.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="Pneumonia.jpeg" alt="Pneumonia X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Pneumonia</h3>
+                        <p class="text-gray-300">Our AI identifies lung opacities and consolidations characteristic of pneumonia, aiding in early diagnosis.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="bone factured.jpg" alt="Bone Fracture X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Bone Fractures</h3>
+                        <p class="text-gray-300">Detects hairline, simple, and complex fractures across extremities with high precision.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="lungs.jpg" alt="Lung Nodule X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Lung Nodules</h3>
+                        <p class="text-gray-300">Highlights small pulmonary nodules that may be early indicators of other conditions, flagging them for review.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="aortic calcification.jpg" alt="Calcification X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Aortic Calcification</h3>
+                        <p class="text-gray-300">Identifies and highlights calcified plaques in the aorta, often an incidental finding related to cardiovascular health.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="brain tumor.jpg" alt="Brain Tumor X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Brain Tumor</h3>
+                        <p class="text-gray-300">Our AI detects abnormal growths and irregular tissue patterns in brain scans, identifying potential brain tumors to assist in early and accurate diagnosis.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="kidney stones.jpg" alt="Kidney Stone X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">kidney stone</h3>
+                        <p class="text-gray-300">Our AI analyzes kidney scans to detect the presence, size, and location of kidney stones, enabling early detection and effective treatment planning.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="stroke.jpg" alt="Stroke X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Stroke</h3>
+                        <p class="text-gray-300">Our AI identifies early signs of stroke by detecting abnormalities such as blocked or ruptured blood vessels in brain scans, facilitating rapid diagnosis and timely medical intervention.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="gallstone.png" alt="Gallstones X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Gallstones</h3>
+                        <p class="text-gray-300">Our AI detects gallstones by analyzing ultrasound or CT images for solid deposits in the gallbladder, helping in early diagnosis and preventing complications.</p>
+                    </div>
+                    <div class="scroll-item card-bg rounded-lg shadow-xl border border-gray-800 p-6 mx-3 group transition-all duration-300 hover:border-emerald-500 hover:-translate-y-1">
+                        <img src="heart.jpg" alt="Cardiomegaly X-Ray" class="w-full h-48 object-cover rounded-md mb-4 transition-transform duration-300 group-hover:scale-105">
+                        <h3 class="text-xl font-bold text-white mb-2">Heart Enlargement</h3>
+                        <p class="text-gray-300">Our AI identifies signs of heart enlargement (cardiomegaly) by analyzing chest X-rays or CT scans, assisting in early detection of underlying cardiac conditions and timely treatment planning.</p>
+                    </div>  
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ Section --><section id="faq" class="py-20">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl mx-auto text-center">
+                <h2 class="text-4xl font-bold mb-12 text-white">Frequently Asked Questions</h2>
+            </div>
+            <div class="max-w-3xl mx-auto space-y-6">
+                <!-- FAQ Item 1 --><div class="card-bg border border-gray-800 rounded-lg p-6 group"> <!-- ADDED group -->
+                    <h3 class="text-xl font-semibold text-white mb-3 transition-colors duration-300 group-hover:text-emerald-400">What types of images can MedRay AI analyze?</h3> <!-- ADDED hover color -->
+                    <p class="text-gray-300">
+                        Our platform is optimized for standard 2D radiographs (X-Rays) of the chest, extremities, and abdomen. We are currently expanding our models to include CT and MRI scan analysis.
+                    </p>
+                </div>
+                <!-- FAQ Item 2 --><div class="card-bg border border-gray-800 rounded-lg p-6 group"> <!-- ADDED group -->
+                    <h3 class="text-xl font-semibold text-white mb-3 transition-colors duration-300 group-hover:text-emerald-400">Is this platform HIPAA compliant?</h3> <!-- ADDED hover color -->
+                    <p class="text-gray-300">
+                        Yes. MedRay AI is fully HIPAA compliant. All data is anonymized, encrypted in transit and at rest, and processed in a secure cloud environment.
+                    </p>
+                </div>
+                <!-- FAQ Item 3 --><div class="card-bg border border-gray-800 rounded-lg p-6 group"> <!-- ADDED group -->
+                    <h3 class="text-xl font-semibold text-white mb-3 transition-colors duration-300 group-hover:text-emerald-400">How do I integrate this with my existing PACS?</h3> <!-- ADDED hover color -->
+                    <p class="text-gray-300">
+                        We offer a simple API endpoint and a lightweight client that can be installed on your local network to securely forward relevant studies to our platform for analysis.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+
+    <!-- Footer --><footer class="py-10 border-t border-gray-900">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center text-gray-500">
+            <p>&copy; 2025 MedRay AI. All rights reserved. This is a conceptual project.</p>
+        </div>
+    </footer>
+
+
+    <!-- JavaScript for Demo Logic & 3D Background --><script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- NEW: 3D "Flowing Data Grid" Background ---
+            let scene, camera, renderer, gridObjects, dataFlowObjects, scanningPlane, floorGrid; // MODIFIED: Renamed scanningLinesGroup to scanningPlane
+            let clock = new THREE.Clock();
+            let mouseX = 0, mouseY = 0; // NEW: For mouse interaction
+
+            // Configuration for the grid and data flow
+            const GRID_SIZE = 60; // Increased size for more expansive feel
+            const GRID_DENSITY = 10; // Number of points along one axis
+            const NUM_DATA_PARTICLES = 1500; // Increased data points
+            const DATA_FLOW_SPEED = 0.5;
+            const OBJECT_SIZE = 0.15; // Size for grid and data "points" (now meshes)
+
+            // Colors from your theme
+            const primaryColor = new THREE.Color(0x10b981); // emerald-500
+            const secondaryColor = new THREE.Color(0x34d399); // emerald-400
+            const accentColor = new THREE.Color(0x2dd4bf); // teal-400
+
+            function init3D() {
+                try {
+                    const canvas = document.getElementById('three-bg');
+                    if (!canvas) {
+                        console.error("3D Canvas not found");
+                        return;
+                    }
+
+                    // Scene
+                    scene = new THREE.Scene();
+                    // scene.background = new THREE.Color(0x0a0a0a); // Very dark background
+
+                    // Camera (MODIFIED: Wider FOV for more depth)
+                    camera = new THREE.PerspectiveCamera(80, window.innerWidth / window.innerHeight, 0.1, 1000);
+                    camera.position.set(0, 10, 40); // Adjusted camera position
+                    // camera.lookAt(0, 0, 0); // REMOVED: Will be handled in animate()
+
+                    // Renderer
+                    renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true }); // Added antialias
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                    renderer.setPixelRatio(window.devicePixelRatio);
+                    renderer.shadowMap.enabled = true; // Enable shadow maps
+
+                    // --- Lighting (NEW: Essential for realism) ---
+                    const ambientLight = new THREE.AmbientLight(0x404040, 0.6); // Soft ambient light
+                    scene.add(ambientLight);
+
+                    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8); // Strong white light
+                    directionalLight.position.set(10, 20, 15);
+                    directionalLight.castShadow = true; // Enable shadows for this light
+                    directionalLight.shadow.mapSize.width = 1024;
+                    directionalLight.shadow.mapSize.height = 1024;
+                    directionalLight.shadow.camera.near = 0.5;
+                    directionalLight.shadow.camera.far = 100;
+                    directionalLight.shadow.camera.left = -GRID_SIZE / 1.5;
+                    directionalLight.shadow.camera.right = GRID_SIZE / 1.5;
+                    directionalLight.shadow.camera.top = GRID_SIZE / 1.5;
+                    directionalLight.shadow.camera.bottom = -GRID_SIZE / 1.5;
+                    scene.add(directionalLight);
+
+                    // --- 1. Create the Static Grid Objects (MODIFIED: Now actual meshes) ---
+                    gridObjects = new THREE.Group(); // Group to hold all grid meshes
+                    const gridGeometry = new THREE.SphereGeometry(OBJECT_SIZE, 8, 8); // Small spheres
+                    const gridMaterial = new THREE.MeshStandardMaterial({ color: primaryColor, emissive: primaryColor, emissiveIntensity: 0.1, roughness: 0.5, metalness: 0.5 }); // Emissive for subtle glow
+                    
+                    const halfGrid = GRID_SIZE / 2;
+                    const step = GRID_SIZE / GRID_DENSITY;
+
+                    for (let x = -halfGrid; x <= halfGrid; x += step) {
+                        for (let y = -halfGrid; y <= halfGrid; y += step) {
+                            for (let z = -halfGrid; z <= halfGrid; z += step) {
+                                const gridMesh = new THREE.Mesh(gridGeometry, gridMaterial);
+                                gridMesh.position.set(x, y, z);
+                                gridMesh.receiveShadow = true;
+                                gridMesh.castShadow = true;
+                                gridObjects.add(gridMesh);
+                            }
+                        }
+                    }
+                    scene.add(gridObjects);
+
+                    // --- 2. Create Flowing Data Objects (MODIFIED: Now actual meshes) ---
+                    dataFlowObjects = new THREE.Group(); // Group for flowing data meshes
+                    const dataGeometry = new THREE.BoxGeometry(OBJECT_SIZE * 1.5, OBJECT_SIZE * 1.5, OBJECT_SIZE * 1.5); // Small cubes, slightly larger
+                    const dataMaterial = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.3, roughness: 0.2, metalness: 0.8 }); // More emissive for data
+                    
+                    for (let i = 0; i < NUM_DATA_PARTICLES; i++) {
+                        const dataMesh = new THREE.Mesh(dataGeometry, dataMaterial);
+                        dataMesh.position.set(
+                            (Math.random() - 0.5) * GRID_SIZE,
+                            (Math.random() - 0.5) * GRID_SIZE,
+                            (Math.random() - 0.5) * GRID_SIZE
+                        );
+                        // Store velocity directly on the mesh for easier access
+                        dataMesh.userData.velocity = new THREE.Vector3(
+                            (Math.random() - 0.5) * DATA_FLOW_SPEED,
+                            (Math.random() - 0.5) * DATA_FLOW_SPEED,
+                            (Math.random() - 0.5) * DATA_FLOW_SPEED
+                        );
+                        dataMesh.receiveShadow = true;
+                        dataMesh.castShadow = true;
+                        dataFlowObjects.add(dataMesh);
+                    }
+                    scene.add(dataFlowObjects);
+
+
+                    // --- 3. Create "Scanning Plane" (MODIFIED) ---
+                    const scannerGeo = new THREE.PlaneGeometry(GRID_SIZE, GRID_SIZE);
+                    const scannerMat = new THREE.MeshStandardMaterial({ 
+                        color: secondaryColor, 
+                        emissive: secondaryColor, 
+                        emissiveIntensity: 0.5, 
+                        transparent: true, 
+                        opacity: 0.3, 
+                        side: THREE.DoubleSide 
+                    });
+                    
+                    scanningPlane = new THREE.Mesh(scannerGeo, scannerMat);
+                    scanningPlane.rotation.x = Math.PI / 2; // Rotate to be horizontal
+                    // Position will be set in animate() based on time
+                    scene.add(scanningPlane);
+
+
+                    // --- 4. Add a Floor Grid Plane (NEW: For grounding the scene) ---
+                    const floorGridGeometry = new THREE.PlaneGeometry(GRID_SIZE * 1.2, GRID_SIZE * 1.2, GRID_DENSITY * 2, GRID_DENSITY * 2);
+                    const floorGridMaterial = new THREE.MeshStandardMaterial({ 
+                        color: primaryColor, 
+                        emissive: new THREE.Color(0x0a0a0a), // Very subtle emissive for base glow
+                        emissiveIntensity: 0.05, 
+                        roughness: 0.7, 
+                        metalness: 0.3,
+                        transparent: true,
+                        opacity: 0.2 // Slightly transparent
+                    });
+                    
+                    floorGrid = new THREE.Mesh(floorGridGeometry, floorGridMaterial);
+                    floorGrid.rotation.x = -Math.PI / 2; // Rotate to be horizontal
+                    floorGrid.position.y = -halfGrid; // Place at the bottom of the grid volume
+                    floorGrid.receiveShadow = true; // It will receive shadows
+                    scene.add(floorGrid);
+
+
+                    // Event Listeners
+                    window.addEventListener('resize', onWindowResize);
+                    window.addEventListener('mousemove', onMouseMove); // NEW: Mouse move listener
+
+                    // Start animation
+                    animate();
+
+                } catch (e) {
+                    console.error("Error initializing 3D background:", e);
+                    // If it fails, hide the canvas so it doesn't block content
+                    const canvas = document.getElementById('three-bg');
+                    if (canvas) canvas.style.display = 'none';
+                }
+            }
+
+            // NEW: Mouse move handler
+            function onMouseMove(event) {
+                // Normalize mouse position from -1 to 1
+                mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+                mouseY = -(event.clientY / window.innerHeight) * 2 + 1;
+            }
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                const elapsedTime = clock.getElapsedTime();
+                const halfGrid = GRID_SIZE / 2;
+
+                // --- NEW: Mouse Parallax Animation ---
+                // Target camera positions based on mouse
+                let targetCameraX = mouseX * 5; // Move camera left/right by 5 units max
+                let targetCameraY = 10 + (mouseY * 3); // Move camera up/down by 3 units max (base 10)
+
+                // Smoothly interpolate (LERP) camera position
+                camera.position.x += (targetCameraX - camera.position.x) * 0.05;
+                camera.position.y += (targetCameraY - camera.position.y) * 0.05;
+                
+                // Always look at the center of the scene
+                camera.lookAt(scene.position);
+                // --- End of Mouse Animation ---
+
+
+                // Rotate the entire grid slightly
+                gridObjects.rotation.y = elapsedTime * 0.02;
+                gridObjects.rotation.x = elapsedTime * 0.01;
+
+                // Animate scanning plane (MODIFIED)
+                scanningPlane.rotation.y = gridObjects.rotation.y; // Rotate with the grid on Y axis
+                
+                // Move from top to bottom based on time, and loop
+                const scanSpeed = 10; // Units per second
+                scanningPlane.position.y = halfGrid - (elapsedTime * scanSpeed) % (GRID_SIZE);
+
+                // Animate data flow objects
+                dataFlowObjects.rotation.copy(gridObjects.rotation); // Keep data flow aligned with grid
+
+                dataFlowObjects.children.forEach(mesh => {
+                    mesh.position.add(mesh.userData.velocity.clone().multiplyScalar(0.05)); // Use stored velocity
+                    
+                    // Wrap around grid boundaries
+                    if (mesh.position.x > halfGrid) mesh.position.x = -halfGrid;
+                    else if (mesh.position.x < -halfGrid) mesh.position.x = halfGrid;
+
+                    if (mesh.position.y > halfGrid) mesh.position.y = -halfGrid;
+                    else if (mesh.position.y < -halfGrid) mesh.position.y = halfGrid;
+
+                    if (mesh.position.z > halfGrid) mesh.position.z = -halfGrid;
+                    else if (mesh.position.z < -halfGrid) mesh.position.z = halfGrid;
+
+                    // Subtle rotation for data particles
+                    mesh.rotation.x += 0.01;
+                    mesh.rotation.y += 0.015;
+                });
+
+                // --- NEW: Pulse grid objects ---
+                gridObjects.children.forEach(mesh => {
+                    // Create a pulse effect based on time and the object's original position
+                    // This makes the pulse wave through the grid
+                    const pulse = Math.sin(
+                        elapsedTime * 2.0 + 
+                        mesh.position.x * 0.1 + 
+                        mesh.position.y * 0.1
+                    ) * 0.5 + 0.5; // Varies from 0 to 1
+                    
+                    // Scale from 0.8 to 1.2
+                    const scale = 0.8 + pulse * 0.4;
+                    mesh.scale.set(scale, scale, scale);
+                });
+                // --- End of Pulse Animation ---
+                
+                renderer.render(scene, camera);
+            }
+
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // Start the 3D background
+            init3D();
+            
+        });
+    </script>
+
+</body>
+</html>
